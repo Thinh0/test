@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Next.js
+frontend/node_modules/
+frontend/.next/
+
+# Root node modules (if present)
+node_modules/
+
+# .NET
+backend/bin/
+backend/obj/
+.vs/
+
+# Environment files
+.env
+.env.local
