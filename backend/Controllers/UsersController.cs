@@ -1,91 +1,103 @@
-using Backend.Models;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Backend.Data;
+using Backend.Models;
+using System.ComponentModel.DataAnnotations;
 
 namespace Backend.Controllers;
 
-
-[Authorize]
 [ApiController]
-[Route("api/users")]
+[Route("api/[controller]")]
+[Authorize]
 public class UsersController : ControllerBase
 {
-    // example data
-    private static List<User> Users =
-    [
-        new()
-        {
-            Id = 1,
-            Username = "John",
-            Email = "john@gmail.com"
-        },
+    private readonly AppDbContext _context;
 
-        new()
-        {
-            Id = 2,
-            Username = "Mike",
-            Email = "mike@gmail.com"
-        }
-    ];
-
-    [HttpGet]
-    public IActionResult Get()
+    public UsersController(AppDbContext context)
     {
-        // return every user for the dashboard and user management table
-        return Ok(Users);
+        _context = context;
     }
 
-    [HttpGet("{id}")]
-    public IActionResult GetById(int id)
+    // GET: api/users
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<User>>> GetUsers()
     {
-        var user = Users.FirstOrDefault(x => x.Id == id);
+        return Ok(await _context.Users.ToListAsync());
+    }
+
+    // GET: api/users/5
+    [HttpGet("{id}")]
+    public async Task<ActionResult<User>> GetUser(int id)
+    {
+        var user = await _context.Users.FindAsync(id);
 
         if (user == null)
+        {
             return NotFound();
+        }
 
-        // return the matching user when the id exists
         return Ok(user);
     }
 
+    // POST: api/users
     [HttpPost]
-    public IActionResult Create(User user)
+    public async Task<ActionResult<User>> CreateUser(User user)
     {
-        // generate the next id because this sample does not use a database
-        user.Id = Users.Count == 0 ? 1 : Users.Max(x => x.Id) + 1;
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync();
 
-        Users.Add(user);
-
-        return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
+        return CreatedAtAction(
+            nameof(GetUser),
+            new { id = user.Id },
+            user
+        );
     }
 
+    // PUT: api/users/5
     [HttpPut("{id}")]
-    public IActionResult Update(int id, User user)
+    public async Task<IActionResult> UpdateUser(int id, UpdateUserRequest updatedUser)
     {
-        var existing =
-            Users.FirstOrDefault(x => x.Id == id);
+        var existingUser = await _context.Users.FindAsync(id);
 
-        if (existing == null)
+        if (existingUser == null)
+        {
             return NotFound();
+        }
 
-        // update only the editable fields from the request body
-        existing.Username = user.Username;
+        existingUser.Username = updatedUser.Username;
+        existingUser.Email = updatedUser.Email;
 
-        existing.Email = user.Email;
+        await _context.SaveChangesAsync();
 
-        return Ok(existing);
+        return NoContent();
     }
 
+    // DELETE: api/users/5
     [HttpDelete("{id}")]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> DeleteUser(int id)
     {
-        var user = Users.FirstOrDefault(x => x.Id == id);
+        var user = await _context.Users.FindAsync(id);
 
         if (user == null)
+        {
             return NotFound();
+        }
 
-        // remove the user from the in-memory list
-        Users.Remove(user);
+        _context.Users.Remove(user);
 
-        return Ok();
+        await _context.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    public class UpdateUserRequest
+    {
+        [Required]
+        public string Username { get; set; } = "";
+
+        [Required]
+        [EmailAddress]
+        public string Email { get; set; } = "";
     }
 }
